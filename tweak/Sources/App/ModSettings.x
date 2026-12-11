@@ -92,10 +92,17 @@ static UIViewController *modSettingsPage(void) {
     home.visible = native;
     SGModRow *redesignedHome = pageRow(@"Home", @"house.fill", UIColor.systemBrownColor, ^UIViewController *{ return SGRHomeSettingsPage(); });
     redesignedHome.visible = redesigned;
+    SGModRow *search = pageRow(@"Search", @"magnifyingglass", UIColor.systemBlueColor, ^UIViewController *{
+        return [[SGModPage alloc] initWithTitle:@"Search" intro:SGRestartNote sections:@[
+            SGSection(nil, @[SGRSearchCodesRow(), SGRSearchResultColorRow()]),
+        ] footer:nil];
+    });
+    search.visible = redesigned;
     SGModRow *redesignedLibrary = pageRow(@"Library", @"books.vertical.fill", UIColor.systemIndigoColor, ^UIViewController *{ return SGRLibrarySettingsPage(); });
     redesignedLibrary.visible = redesigned;
     [sections addObject:SGSection(nil, @[
         redesignedHome,
+        search,
         redesignedLibrary,
         home,
         pageRow(@"Player", @"play.fill", UIColor.systemPinkColor, ^UIViewController *{ return SGPlayerSettingsPage(); }),
@@ -126,6 +133,7 @@ static UIViewController *modSettingsPage(void) {
     ]];
     [sections addObject:SGSection(nil, features)];
 
+    SGModRow *dj = pageRow(@"DJ", @"music.mic", SGColorRGB(0x4857D9), ^UIViewController *{ return SGDJSettingsPage(); });
     SGModRow *mod = pageRow(@"Mod", @"info.circle", SGColorRGB(0x7D7D81), ^UIViewController *{ return SGAboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
     SGModRow *language = pageRow(@"App language", @"globe", SGColorRGB(0x5E5CE6), ^UIViewController *{ return SGLanguagePage(); });
@@ -139,6 +147,7 @@ static UIViewController *modSettingsPage(void) {
         ]),
         SGSection(nil, @[
             pageRow(@"Labs", @"testtube.2", UIColor.systemGreenColor, ^UIViewController *{ return SGLabsPage(); }),
+            dj,
             pageRow(@"All flags", @"flag.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGAllFlagsPage(); }),
         ]),
         SGSection(nil, @[language, mod]),

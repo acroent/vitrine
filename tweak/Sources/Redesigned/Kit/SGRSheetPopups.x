@@ -27,6 +27,7 @@ static NSArray<NSString *> *contentMarkers(void) {
              @"AssistedCuration_",
              @"SPTSortingFilteringPickerViewController",
              @"FilterAndSort_PresentingImpl",
+             @"SmartShuffle_CoreImpl.PlayModePickerViewController",
              @"ShowPage_SortAndFilterImpl",
              @"TrackCredits_CreditsPageImpl",
              @"PlaylistCuration_AddToPlaylistImpl",
@@ -124,6 +125,9 @@ static BOOL queueReorderUpsell(UIViewController *sheet) {
 
 static BOOL isContent(UIViewController *controller) {
     NSString *name = NSStringFromClass(controller.class);
+    // Spotify 9.2.2 moved About SongDNA into SongDNAPages_AboutSongDNAPageImpl.
+    if (SGUseLegacyGlass() && [name containsString:@"SongDNAPages_AboutSongDNAPageImpl"] &&
+        [name containsString:@"AboutSongDNASheetViewController"]) return YES;
     for (NSString *marker in contentMarkers()) {
         if ([name containsString:marker]) return YES;
     }
@@ -299,7 +303,16 @@ static void glassNamed(UIViewController *controller, NSString *suffix) {
 }
 
 static void pickerChrome(UIViewController *controller) {
-    glassNamed(controller, @"PlayModePickerView");
+    UIView *picker = sheetNamed(controller.viewIfLoaded, @"PlayModePickerView", 0);
+    if (!picker || picker.bounds.size.width <= 1) return;
+    UIView *pane = SGRSheetPaneOf(picker);
+    if (pane && pane != picker) {
+        // 9.2.2 hosts the picker 24pt inside the grey sheet-view. The
+        // outer sheet owns the only material, including its grabber area.
+        SGRRemoveSheetGlass(picker);
+        SGRGlassSheetChrome(picker);
+        clearOpaqueBelow(picker, 0);
+    } else SGRGlassSheetView(picker);
 }
 
 // On Spotify 9.1.90 the track's Share action opens
@@ -711,6 +724,14 @@ static void connectMenuChrome(UIViewController *controller) {
     if (!SGRedesignedUI() || !SGBelowiOS26()) return;
     %init(SGRSheetShadow);
     SGRPassSwiftController(@"NavigationUI_SheetImpl", @"ContainerViewController", ^(UIViewController *c) { chrome(c); });
+    // The content can be attached after the container's final layout pass.
+    // Use the same pane recipe as Queue, not its queue-only detent follower.
+    if (SGUseLegacyGlass()) {
+        SGRPassSwiftController(@"SongDNAPages_AboutSongDNAPageImpl", @"AboutSongDNASheetViewController", ^(UIViewController *c) {
+            UIView *root = c.viewIfLoaded;
+            if (root.window) SGRGlassSheetChrome(root);
+        });
+    }
     SGRPassSwiftController(@"Connect_ContextMenuPageImpl", @"ContextMenuViewController", ^(UIViewController *c) { connectMenuChrome(c); });
     SGRPassSwiftController(@"SmartShuffle_CoreImpl", @"PlayModePickerViewController", ^(UIViewController *c) { pickerChrome(c); });
     SGRPassController(NSClassFromString(@"SPTSortingFilteringPickerViewController"), ^(UIViewController *c) { sortChrome(c); });
