@@ -146,6 +146,20 @@ void SGLyricsPostJSON(NSURL *url, NSDictionary<NSString *, NSString *> *headers,
     });
 }
 
+void SGLyricsPostFormThen(NSURL *url, NSDictionary<NSString *, NSString *> *fields, id (^parse)(NSData *body), void (^done)(id parsed)) {
+    NSCharacterSet *plain = [NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"];
+    NSMutableArray<NSString *> *pairs = [NSMutableArray array];
+    [fields enumerateKeysAndObjectsUsingBlock:^(NSString *name, NSString *value, BOOL *stop) {
+        [pairs addObject:[NSString stringWithFormat:@"%@=%@", name, [value stringByAddingPercentEncodingWithAllowedCharacters:plain]]];
+    }];
+    NSMutableURLRequest *request = requestFor(url, @{@"Content-Type": @"application/x-www-form-urlencoded"});
+    request.HTTPMethod = @"POST";
+    request.HTTPBody = [[pairs componentsJoinedByString:@"&"] dataUsingEncoding:NSUTF8StringEncoding];
+    send(request, ^(NSData *body) {
+        onMain(done, parse(body));
+    });
+}
+
 // A pause this long between two lines gets a ♪, so Spotify's page does not hold the last one.
 static const NSInteger kBreakMs = 3000;
 
@@ -187,13 +201,14 @@ NSArray<SGLyricsProvider *> *SGLyricsAllProviders(void) {
             provider.detail = detail;
             // A source that matches by Spotify's own track id has everything it needs from the
             // start; the rest wait for the player to name the track before they can search.
-            provider.needsName = ![key isEqualToString:@"musixmatch"] && ![key isEqualToString:SGSpicyLyricsKey];
+            provider.needsName = ![key isEqualToString:@"musixmatch"] && ![key isEqualToString:@"amll"] && ![key isEqualToString:SGSpicyLyricsKey];
             provider.untimed = [key isEqualToString:@"genius"];
             provider.ask = ask;
             return provider;
         };
         all = @[
             make(@"binilyrics", @"BiniLyrics", @"Apple Music word timing", SGBiniLyricsAsk),
+            make(@"amll", @"AMLL", @"Community word timing, few songs", SGAMLLAsk),
             make(@"musixmatch", @"Musixmatch", @"Spotify's licensed catalog", SGMusixmatchAsk),
             make(@"unison", @"Unison", @"Hand-timed, few tracks", SGUnisonAsk),
             make(@"netease", @"NetEase", @"Word timing, censored", SGNetEaseAsk),
@@ -201,6 +216,7 @@ NSArray<SGLyricsProvider *> *SGLyricsAllProviders(void) {
             make(SGSpicyLyricsKey, @"Spicy Lyrics", @"Community word syncs, your own key", SGSpicyLyricsAsk),
             make(@"qqmusic", @"QQ Music", @"Line timing, Chinese catalog", SGQQMusicAsk),
             make(@"kugou", @"KuGou", @"Word timing, Chinese catalog", SGKuGouAsk),
+            make(@"petitlyrics", @"PetitLyrics", @"Line timing, Japanese catalog", SGPetitLyricsAsk),
             make(SGImportedLRCKey, @"Imported lyrics", @"Your own .lrc and .ttml files", SGImportedLRCAsk),
             make(@"genius", @"Genius", @"Untimed, when no other has lyrics", SGGeniusAsk),
         ];
@@ -225,11 +241,11 @@ static NSArray<NSString *> *fromLegacyKeys(void) {
 }
 
 // With nothing stored and nothing to carry over, every source is on: the user's own files first, word
-// timing ahead of line timing, the two Chinese catalogs once the rest have missed, and Genius's untimed
+// timing ahead of line timing, the Chinese and Japanese catalogs once the rest have missed, and Genius's untimed
 // words under everything.
 // Spicy Lyrics passes straight on without its key.
 static NSArray<NSString *> *defaultOrder(void) {
-    return @[SGImportedLRCKey, SGSpicyLyricsKey, @"binilyrics", @"musixmatch", @"unison", @"netease", @"lrclib", @"qqmusic", @"kugou", @"genius"];
+    return @[SGImportedLRCKey, SGSpicyLyricsKey, @"binilyrics", @"amll", @"musixmatch", @"unison", @"netease", @"lrclib", @"qqmusic", @"kugou", @"petitlyrics", @"genius"];
 }
 
 NSArray<NSString *> *SGLyricsOrder(void) {
@@ -244,6 +260,9 @@ NSArray<NSString *> *SGLyricsOrder(void) {
 }
 
 void SGLyricsSetOrder(NSArray<NSString *> *keys) {
+    // The order is read as each song's lyrics are asked for, but whether any source is on is read at launch: the hooks
+    // on Spotify's lyrics requests go in only then (LyricsHook.x).
+    SGRestartWillChange(SGKeyLyricsProviders, ^id { return @(SGLyricsOrder().count > 0); });
     [NSUserDefaults.standardUserDefaults setObject:keys ?: @[] forKey:SGKeyLyricsProviders];
 }
 

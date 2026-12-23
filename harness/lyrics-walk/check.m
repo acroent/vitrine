@@ -33,6 +33,7 @@ void SGLyricsCacheUseFolder(NSURL *folder);
 static NSMutableArray<NSString *> *sg_forgotten;
 void SGMusixmatchForget(NSString *trackID) { [sg_forgotten addObject:trackID]; }
 void SGSpicyLyricsForget(NSString *trackID) {}
+void SGAMLLForget(NSString *trackID) {}
 BOOL SGSpicyLyricsKeySet(void) { return NO; }
 UIViewController *SGSourcesPageMake(NSString *title, NSString *note, NSArray<SGSource *> *all,
                                     NSArray<NSString *> *(^order)(void), void (^setOrder)(NSArray<NSString *> *keys)) { return nil; }
@@ -72,6 +73,7 @@ static void answer(NSString *key, SGLyricsQuery *query, void (^done)(SGLyricsRes
 }
 #define ASK(name, key) SGLyricsAsk name = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *result)) { answer(key, query, done); };
 ASK(SGBiniLyricsAsk, @"binilyrics")
+ASK(SGAMLLAsk, @"amll")
 ASK(SGMusixmatchAsk, @"musixmatch")
 ASK(SGUnisonAsk, @"unison")
 ASK(SGNetEaseAsk, @"netease")
@@ -79,6 +81,7 @@ ASK(SGLrcLibAsk, @"lrclib")
 ASK(SGSpicyLyricsAsk, @"spicylyrics")
 ASK(SGQQMusicAsk, @"qqmusic")
 ASK(SGKuGouAsk, @"kugou")
+ASK(SGPetitLyricsAsk, @"petitlyrics")
 ASK(SGImportedLRCAsk, @"importedLRC")
 ASK(SGGeniusAsk, @"genius")
 
@@ -319,6 +322,23 @@ int main(int argc, char **argv) {
         walkOthers(NO);
         [sg_asked removeAllObjects];
         CHECK(fetch(@"c3").synced && [sg_asked isEqualToArray:@[@"musixmatch:c3"]]);
+
+        // Lyrics saved in another translation language are asked for again.
+        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGKeyLyricsProviders: @[@"musixmatch", @"lrclib"], SGKeyLyricsTranslationLanguage: @1} forName:NSArgumentDomain];
+        SGPrefsChanged();
+        walkOthers(NO);
+        sg_answers[@"musixmatch"] = lines(YES);
+        [sg_asked removeAllObjects];
+        CHECK(fetch(@"c1") && [sg_asked isEqualToArray:@[@"musixmatch:c1"]]);
+        walkOthers(NO);
+        [sg_asked removeAllObjects];
+        CHECK(fetch(@"c1") && !sg_asked.count);
+        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGKeyLyricsProviders: @[@"musixmatch", @"lrclib"]} forName:NSArgumentDomain];
+        SGPrefsChanged();
+        walkOthers(NO);
+        sg_answers[@"musixmatch"] = lines(YES);
+        [sg_asked removeAllObjects];
+        CHECK(fetch(@"c1") && [sg_asked isEqualToArray:@[@"musixmatch:c1"]]);
 
         // A pick is not saved, and is asked whatever is saved; a file saved under another order is not read.
         walkOthers(NO);
