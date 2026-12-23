@@ -206,6 +206,16 @@ void SGKaraokeKeepLines(NSString *track, NSArray<SGKaraokeLine *> *lines) {
     dispatch_async(dispatch_get_main_queue(), ^{ keep(track, lines); });
 }
 
+void SGKaraokeTakeWords(NSString *track, NSArray<SGKaraokeLine *> *from, NSArray<SGKaraokeLine *> *to) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSArray<SGKaraokeLine *> *taken = SGKaraokeLinesTakingWords(sg_lyrics[track], from, to);
+        if (!taken) return;
+        sg_lyrics[track] = taken;
+        translate(track);
+        announce(track);
+    });
+}
+
 static void received(NSURLSession *session, NSURLSessionTask *task, NSData *data) {
     rememberHeaders(session, task);
     if (sg_ownSources || !trackInURL(task.currentRequest.URL)) return;
@@ -550,10 +560,11 @@ void SGLyricsSetTrackOffsetMs(NSString *trackID, NSInteger ms) {
     sg_offsetMs = ms;
     os_unfair_lock_unlock(&sg_offsetLock);
     [defaults setObject:offsets forKey:SGKeyLyricsTrackOffsets];
+    SGLyricsDelayMoved();
 }
 
 NSInteger SGKaraokeDelayMs(void) {
-    return SGInt(SGKeyLyricsDelay, 0) + SGLyricsTrackOffsetMs(SGKaraokePlayingTrack());
+    return SGLyricsDelayMs() + SGLyricsTrackOffsetMs(SGKaraokePlayingTrack());
 }
 
 void SGKaraokeSeek(NSInteger ms) {
